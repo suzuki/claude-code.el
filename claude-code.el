@@ -339,6 +339,24 @@ between reducing flickering and maintaining responsiveness."
   :type 'number
   :group 'claude-code-vterm)
 
+(defcustom claude-code-vterm-auto-copy-mode-on-scroll nil
+  "Whether to automatically enable copy-mode when scrolling up in vterm.
+
+When non-nil, attempting to scroll up in a Claude vterm buffer will
+automatically enter vterm-copy-mode, allowing you to view scrollback
+content without the buffer jumping back to the latest position.
+
+This is particularly useful when Claude displays long output that
+doesn't fit on one screen.  With this enabled, you can use normal
+scroll commands (like mouse wheel, page up/down, or scroll-up-command)
+to view the full output.
+
+When nil (the default), scrolling should work normally without needing
+copy-mode.  You can still manually toggle copy-mode using
+`claude-code-toggle-read-only-mode' if needed."
+  :type 'boolean
+  :group 'claude-code-vterm)
+
 ;;;; Forward declarations for flycheck
 (declare-function flycheck-overlay-errors-at "flycheck")
 (declare-function flycheck-error-filename "flycheck")
@@ -811,8 +829,6 @@ _BACKEND is the terminal backend type (should be \\='vterm)."
   (setq-local vterm-buffer-name-string nil)
   ;; Disable automatic scrolling to bottom on output to prevent flickering
   (setq-local vterm-scroll-to-bottom-on-output nil)
-  ;; Disable immediate redraw to batch updates and reduce flickering
-  (setq-local vterm--redraw-immididately nil)
   ;; Try to prevent cursor flickering by disabling Emacs' own cursor management
   (setq-local cursor-in-non-selected-windows nil)
   (setq-local blink-cursor-mode nil)
@@ -874,6 +890,30 @@ _BACKEND is the terminal backend type (should be \\='vterm)."
 ;;   (interactive)
 ;;   (vterm-send-key "" nil t))
 
+(defun claude-code--vterm-scroll-up ()
+  "Scroll up in vterm buffer, enabling copy-mode if needed.
+
+If `claude-code-vterm-auto-copy-mode-on-scroll' is non-nil and not
+already in copy-mode, automatically enter vterm-copy-mode before
+scrolling. This allows viewing scrollback without the buffer jumping
+back to the latest position."
+  (interactive)
+  (when (and claude-code-vterm-auto-copy-mode-on-scroll
+             (not vterm-copy-mode))
+    (vterm-copy-mode 1)
+    (message "Entered copy-mode for scrolling (exit with C-c C-t or 'i')"))
+  (scroll-down-command))
+
+(defun claude-code--vterm-scroll-down ()
+  "Scroll down in vterm buffer.
+
+This function works in both normal mode and copy-mode."
+  (interactive)
+  (when (and claude-code-vterm-auto-copy-mode-on-scroll
+             (not vterm-copy-mode))
+    (vterm-copy-mode 1))
+  (scroll-up-command))
+
 (cl-defmethod claude-code--term-setup-keymap ((_backend (eql vterm)))
   "Set up the local keymap for Claude Code buffers.
 
@@ -884,6 +924,17 @@ _BACKEND is the terminal backend type (should be \\='vterm)."
 
     ;; C-g for escape
     (define-key map (kbd "C-g") #'claude-code--vterm-send-escape)
+
+    ;; Scroll commands that automatically enable copy-mode
+    (define-key map (kbd "C-v") #'claude-code--vterm-scroll-down)
+    (define-key map (kbd "M-v") #'claude-code--vterm-scroll-up)
+    (define-key map (kbd "<prior>") #'claude-code--vterm-scroll-up)
+    (define-key map (kbd "<next>") #'claude-code--vterm-scroll-down)
+    ;; Mouse wheel scrolling
+    (define-key map (kbd "<wheel-up>") #'claude-code--vterm-scroll-up)
+    (define-key map (kbd "<wheel-down>") #'claude-code--vterm-scroll-down)
+    (define-key map (kbd "<mouse-4>") #'claude-code--vterm-scroll-up)
+    (define-key map (kbd "<mouse-5>") #'claude-code--vterm-scroll-down)
 
     (pcase claude-code-newline-keybinding-style
       ('newline-on-shift-return
