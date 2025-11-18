@@ -741,25 +741,28 @@ When using the vterm terminal backend, there are additional customization option
 
 #### Vterm Scrollback Configuration
 
-Vterm has its own scrollback limit that is separate from claude-code.el settings. By default, vterm limits scrollback to 1000 lines. To allow scrolling back to the top of long Claude conversations, you can increase `vterm-max-scrollback`:
+Claude-code.el automatically configures the vterm scrollback buffer size to 10,000 lines by default (controlled by `claude-code-vterm-max-scrollback`). This provides a good balance between being able to scroll back through your conversation history and maintaining good performance.
 
 ```elisp
-;; Increase vterm scrollback to 100000 lines (the maximum allowed)
-;; Note: This increases memory usage
-(setq vterm-max-scrollback 100000)
+;; Customize the scrollback size for Claude vterm buffers (default: 10000)
+;; Lower values improve performance, higher values allow more history
+(setq claude-code-vterm-max-scrollback 10000)
 ```
 
-If you prefer not to set this globally, you can set it only for Claude buffers using a hook:
+**Important**: If you experience buffer refresh issues or performance problems where the display repeatedly redraws from the beginning when the buffer becomes large, try reducing this value:
 
 ```elisp
-(add-hook 'claude-code-start-hook
-          (lambda ()
-            ;; Only increase scrollback for vterm backend
-            (when (eq claude-code-terminal-backend 'vterm)
-              (setq-local vterm-max-scrollback 100000))))
+;; Reduce scrollback for better performance if experiencing refresh issues
+(setq claude-code-vterm-max-scrollback 5000)
 ```
 
-This ensures that only Claude buffers have increased scrollback, while other vterm buffers maintain the default limit.
+If you need more scrollback history and have sufficient system resources, you can increase it:
+
+```elisp
+;; Increase scrollback to 50000 lines
+;; Note: Very large values (e.g., 100000) may cause performance issues
+(setq claude-code-vterm-max-scrollback 50000)
+```
 
 #### Vterm Window Width Configuration
 

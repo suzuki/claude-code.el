@@ -339,6 +339,25 @@ between reducing flickering and maintaining responsiveness."
   :type 'number
   :group 'claude-code-vterm)
 
+(defcustom claude-code-vterm-max-scrollback 10000
+  "Maximum number of lines to keep in vterm scrollback buffer.
+
+This controls the maximum number of lines kept in the scrollback
+buffer for Claude vterm terminals. A lower value uses less memory
+and provides better performance, while a higher value allows you
+to scroll back further in the conversation history.
+
+The default value of 10000 lines provides a good balance between
+performance and history. If you experience buffer refresh issues
+or performance problems with large Claude sessions, try reducing
+this value to 5000 or lower.
+
+Note: Vterm's maximum allowed value is 100000, but using such a
+high value may cause performance issues and buffer display problems
+when the buffer size becomes large."
+  :type 'integer
+  :group 'claude-code-vterm)
+
 ;;;; Forward declarations for flycheck
 (declare-function flycheck-overlay-errors-at "flycheck")
 (declare-function flycheck-error-filename "flycheck")
@@ -807,6 +826,8 @@ _BACKEND is the terminal backend type (should be \\='vterm)."
   (claude-code--ensure-vterm)
   ;; set TERM
   (setq vterm-term-environment-variable claude-code-term-name)
+  ;; Configure scrollback size to prevent performance issues with large buffers
+  (setq-local vterm-max-scrollback claude-code-vterm-max-scrollback)
   ;; Prevent vterm from automatically renaming the buffer
   (setq-local vterm-buffer-name-string nil)
   ;; Disable automatic scrolling to bottom on output to prevent flickering
